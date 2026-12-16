@@ -1,0 +1,128 @@
+name: Release
+
+# Wydanie: podbij "version" w src-tauri/tauri.conf.json i package.json, potem:
+#   git tag v0.1.0 && git push origin v0.1.0
+# Workflow buduje aplikację na macOS (Apple Silicon i Intel), Windows i Linux, i tworzy szkic wydania z plikami.
+# Szkic publikujesz ręcznie na GitHubie (Releases → Edit → Publish).
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  # Jeden szkic wydania na tag. Wcześniej każdy job z macierzy tworzył własny (wyścig) → duplikaty.
+  create-release:
+    name: Draft release
+    runs-on: ubuntu-latest
+    outputs:
+      release_id: ${{ steps.release.outputs.id }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Draft release (reuse an existing draft on re-run)
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          TAG="v$VERSION"
+          if [[ "$GITHUB_REF" == refs/tags/v* && "$GITHUB_REF_NAME" != "$TAG" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME nie zgadza się z wersją aplikacji $VERSION (src-tauri/tauri.conf.json)"; exit 1
+          fi
+          cat > notes.md <<'EOF'
+          Pobierz plik dla swojego systemu:
+          - **macOS (Apple Silicon)**: `…_aarch64.dmg`
+          - **macOS (Intel)**: `…_x64.dmg`
+          - **Windows 10 i 11**: `…_x64-setup.exe`
+          - **Linux**: `.AppImage` (uruchom), `.deb` (Ubuntu, Debian) albo `.rpm` (Fedora)
+
+          macOS: aplikacja nie jest jeszcze notaryzowana — przy pierwszym uruchomieniu kliknij ją prawym przyciskiem → „Otwórz”.
+          Windows: instalator nie jest jeszcze podpisany — jeśli SmartScreen pokaże ostrzeżenie, wybierz „Więcej informacji” → „Uruchom mimo to”.
+          EOF
+          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+                 --jq ".[] | select(.tag_name == \"$TAG\" and .draft) | .id" | head -n1)
+          if [ -z "$ID" ]; then
+            ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" -X POST \
+                   -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" \
+                   -f name="Iggy Research $TAG" -F draft=true -F body=@notes.md --jq .id)
+          fi
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: ${{ matrix.name }}
+    needs: create-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (Apple Silicon)
+            platform: macos-latest
+            target: aarch64-apple-darwin
+            args: --target aarch64-apple-darwin
+          - name: macOS (Intel)
+            platform: macos-latest
+            target: x86_64-apple-darwin
+            args: --target x86_64-apple-darwin
+          - name: Windows
+            platform: windows-latest
+            target: x86_64-pc-windows-msvc
+            args: ""
+          - name: Linux
+            platform: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            args: ""
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: System libraries for Tauri (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: ${{ matrix.target }}
+
+      - run: npm ci
+
+      # Podpis i notaryzacja macOS (opcjonalnie): ustaw sekrety repo APPLE_*, a aplikacja przestanie wymagać
+      # „Otwórz” przy pierwszym uruchomieniu. Zmienne ustawiamy tylko, gdy sekret istnieje — pusta wartość
+      # sprawiłaby, że Tauri próbuje zaimportować pusty certyfikat. Bez sekretów aplikacja jest podpisana ad hoc.
+      - name: Apple signing (only if secrets are set)
+        if: runner.os == 'macOS'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -n "${!v}" ]; then
+              { echo "$v<<__EOF__"; echo "${!v}"; echo "__EOF__"; } >> "$GITHUB_ENV"
+            fi
+          done
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          releaseId: ${{ needs.create-release.outputs.release_id }}
+          args: ${{ matrix.args }}
