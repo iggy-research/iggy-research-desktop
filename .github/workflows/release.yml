@@ -40,7 +40,7 @@ jobs:
           - **Windows 10 i 11**: `…_x64-setup.exe`
           - **Linux**: `.AppImage` (uruchom), `.deb` (Ubuntu, Debian) albo `.rpm` (Fedora)
 
-          macOS: aplikacja nie jest jeszcze notaryzowana — przy pierwszym uruchomieniu kliknij ją prawym przyciskiem → „Otwórz”.
+          macOS: aplikacja jest podpisana (Developer ID) i notaryzowana przez Apple — otwórz plik .dmg i przeciągnij Iggy Research do folderu Aplikacje.
           Windows: instalator nie jest jeszcze podpisany — jeśli SmartScreen pokaże ostrzeżenie, wybierz „Więcej informacji” → „Uruchom mimo to”.
           EOF
           ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
@@ -101,24 +101,31 @@ jobs:
 
       - run: npm ci
 
-      # Podpis i notaryzacja macOS (opcjonalnie): ustaw sekrety repo APPLE_*, a aplikacja przestanie wymagać
-      # „Otwórz” przy pierwszym uruchomieniu. Zmienne ustawiamy tylko, gdy sekret istnieje — pusta wartość
-      # sprawiłaby, że Tauri próbuje zaimportować pusty certyfikat. Bez sekretów aplikacja jest podpisana ad hoc.
-      - name: Apple signing (only if secrets are set)
+      # Podpis Developer ID i notaryzacja macOS. Notaryzacja kluczem App Store Connect API (rola Developer):
+      # APPLE_API_KEY (Key ID), APPLE_API_ISSUER, APPLE_API_PRIVATE_KEY (treść pliku .p8) → plik APPLE_API_KEY_PATH.
+      # Zmienne ustawiamy tylko, gdy sekret istnieje — pusta wartość sprawiłaby, że Tauri próbuje zaimportować
+      # pusty certyfikat. Bez sekretów aplikacja jest podpisana ad hoc (wymaga „Otwórz mimo to”).
+      - name: Apple signing and notarization (only if secrets are set)
         if: runner.os == 'macOS'
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
         run: |
-          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_API_KEY APPLE_API_ISSUER; do
             if [ -n "${!v}" ]; then
               { echo "$v<<__EOF__"; echo "${!v}"; echo "__EOF__"; } >> "$GITHUB_ENV"
             fi
           done
+          if [ -n "$APPLE_API_PRIVATE_KEY" ]; then
+            KEY_PATH="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY}.p8"
+            printf '%s\n' "$APPLE_API_PRIVATE_KEY" > "$KEY_PATH"
+            chmod 600 "$KEY_PATH"
+            echo "APPLE_API_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+          fi
 
       - uses: tauri-apps/tauri-action@v0
         env:

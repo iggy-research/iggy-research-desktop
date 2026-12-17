@@ -59,8 +59,8 @@ Get the latest build from the [**Releases**](https://github.com/iggy-research/ig
 | Ubuntu, Debian | `Iggy.Research_<version>_amd64.deb` |
 | Fedora, openSUSE | `Iggy.Research-<version>-1.x86_64.rpm` |
 
-**macOS:** the app is not notarized yet. On first launch right-click it in Applications and choose **Open**,
-then confirm. After that it opens normally.
+**macOS:** the app is signed with a Developer ID and notarized by Apple. Open the `.dmg` and drag
+**Iggy Research** to Applications.
 
 **Windows:** the installer is not code-signed yet. If SmartScreen warns about it, choose **More info** → **Run anyway**.
 The installer downloads Microsoft Edge WebView2 if it is missing (it ships with Windows 11 and current Windows 10).
@@ -302,13 +302,14 @@ CI (`.github/workflows/ci.yml`) typechecks, builds the frontend and checks the R
 To release, bump `version` in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `package.json`, then push a tag:
 
 ```sh
-git tag v0.1.0 && git push origin v0.1.0
+git tag v0.1.1 && git push origin v0.1.1
 ```
 
 `.github/workflows/release.yml` builds macOS (Apple Silicon and Intel), Windows and Linux packages into one draft
-release; publish it on GitHub. To sign and notarize the macOS app, add the `APPLE_CERTIFICATE`,
-`APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID`
-repository secrets — without them the app is signed ad hoc.
+release; publish it on GitHub. The macOS app is signed and notarized when the
+`APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` (Developer ID Application) and
+`APPLE_API_KEY`, `APPLE_API_ISSUER`, `APPLE_API_PRIVATE_KEY` (App Store Connect API key) repository secrets are
+set — without them it is signed ad hoc.
 
 </details>
 
