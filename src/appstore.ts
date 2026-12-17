@@ -78,7 +78,7 @@ export async function restore(acc: Acc, syncWithStore = false): Promise<number> 
 }
 
 /** Okno planów w buildzie App Store (zamiast strony planu w przeglądarce). */
-export async function showPlanDialog(acc: Acc | null, onChange: () => void) {
+export async function showPlanDialog(acc: Acc | null, onChange: () => void, intro = t("plan.required")) {
   const dlg = document.createElement("dialog");
   dlg.innerHTML = `<h2>${t("iap.title")}</h2><p class="iap-intro"></p><div class="iap-list"></div>
     <p class="iap-msg muted"></p><p class="small muted iap-legal"></p>
@@ -86,7 +86,7 @@ export async function showPlanDialog(acc: Acc | null, onChange: () => void) {
   document.body.append(dlg);
   const $ = <T extends HTMLElement>(s: string) => dlg.querySelector(s) as T;
   const msg = $(".iap-msg");
-  $(".iap-intro").textContent = t("plan.required");
+  $(".iap-intro").textContent = intro;
   $(".iap-legal").innerHTML = t("iap.legal");
   $(".iap-restore").textContent = t("iap.restore");
   $(".iap-close").textContent = t("iap.close");

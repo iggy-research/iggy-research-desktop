@@ -2294,6 +2294,7 @@ function openSync() {
   (f.code as HTMLInputElement).onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); login(); } };
   (f.email as HTMLInputElement).onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); login(); } };
   $("#sync-now").onclick = () => run(() => { telemetry.track("sync.run"); return sync.sync(); });
+  $("#sync-plan").onclick = () => openPlan(`${(sync.account?.server ?? "https://iggy-research.com").replace(/\/+$/, "")}/app/plan`, t("iap.intro"));
   $("#sync-logout").onclick = () => run(async () => { await sync.logout(); $("#sync-status").textContent = ""; await show(); });
   $("#sync-delete").onclick = async () => {
     if (!(await ask(t("sync.deleteAsk"), { title: "Iggy Research", kind: "warning" }))) return;
@@ -2389,10 +2390,10 @@ function showError(el: HTMLElement, e: any) {
 }
 
 /** Plan: w buildzie Mac App Store okno zakupu w aplikacji, w pozostałych strona planu w przeglądarce. */
-function openPlan(url: string) {
+function openPlan(url: string, intro?: string) {
   if (appStore.build) {
     const acc = sync.account;
-    void showPlanDialog(acc && { server: acc.server, token: acc.token }, () => { sync.sync().catch(() => {}); });
+    void showPlanDialog(acc && { server: acc.server, token: acc.token }, () => { sync.sync().catch(() => {}); }, intro);
   } else openUrl(url).catch(() => {});
 }
 

@@ -7,7 +7,10 @@
 set -eu
 cd "$(dirname "$0")"
 rustup target add aarch64-apple-darwin >/dev/null
-npm run tauri build -- --config src-tauri/tauri.appstore.conf.json --features appstore \
+# Numer buildu (CFBundleVersion) musi rosnąć przy każdej wysyłce tej samej wersji; domyślnie data i godzina.
+BUILD_NUMBER="${BUILD_NUMBER:-$(date +%y%m%d%H%M)}"
+npm run tauri build -- --config src-tauri/tauri.appstore.conf.json \
+  --config "{\"bundle\":{\"macOS\":{\"bundleVersion\":\"$BUILD_NUMBER\"}}}" --features appstore \
   --target aarch64-apple-darwin --bundles app
 APP="src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Iggy Research.app"
 PKG="src-tauri/target/aarch64-apple-darwin/release/bundle/IggyResearch.pkg"
