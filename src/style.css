@@ -529,3 +529,9 @@ dialog input.code-input { font-family: var(--font-body); font-size: 20px; letter
 #ai-current .candidate { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
 #ai-current .candidate blockquote { margin: 6px 0; padding-left: 10px; border-left: 2px solid var(--border); color: var(--muted); }
 #ai-current .candidate p { margin: 4px 0; }
+
+/* Okno planów w buildzie Mac App Store */
+.iap-row { margin: 10px 0; }
+.iap-row button { width: 100%; text-align: left; }
+.iap-row p { margin: 4px 0 0; }
+.iap-legal a { color: inherit; }

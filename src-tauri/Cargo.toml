@@ -11,6 +11,11 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+swift-rs = { version = "1.0.7", features = ["build"], optional = true }
+
+[features]
+# Build do Mac App Store: zakupy w aplikacji (StoreKit 2) i App Sandbox. DMG i inne platformy — bez tego.
+appstore = ["dep:swift-rs"]
 
 [dependencies]
 tauri = { version = "2", features = ["protocol-asset"] }

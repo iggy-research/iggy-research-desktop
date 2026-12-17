@@ -270,6 +270,14 @@
           <div class="btn-row">
             <button type="button" id="sync-now" class="primary" data-i18n="sync.now"></button>
             <button type="button" id="sync-logout" data-i18n="sync.logout"></button>
+            <button type="button" id="sync-delete" class="link" data-i18n="sync.deleteAccount"></button>
+          </div>
+          <div id="sync-delete-row" hidden>
+            <p class="hint" data-i18n="sync.deleteHint"></p>
+            <div class="btn-row">
+              <input type="text" name="deleteConfirm" autocomplete="off" />
+              <button type="button" id="sync-delete-confirm" data-i18n="sync.deleteConfirm"></button>
+            </div>
           </div>
           <h3 data-i18n="sync.e2e"></h3>
           <p class="hint" id="sync-e2e-state"></p>
@@ -287,6 +295,7 @@
         </div>
         <p id="sync-msg" class="hint"></p>
 
+        <div id="git-section">
         <h3 data-i18n="sync.git"></h3>
         <p class="hint" data-i18n="sync.gitHint"></p>
         <div class="btn-row">
@@ -294,6 +303,7 @@
           <button type="button" id="git-sync" data-i18n="sync.gitNow"></button>
         </div>
         <p id="git-msg" class="hint"></p>
+        </div>
         <p class="hint" data-i18n="sync.cloudHint"></p>
         <menu><button value="close" data-i18n="common.close"></button></menu>
       </form>

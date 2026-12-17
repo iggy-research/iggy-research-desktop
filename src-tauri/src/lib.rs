@@ -1,3 +1,4 @@
+mod appstore;
 mod git;
 
 /// Przenosi plik albo katalog do Kosza systemu (da się go przywrócić), zamiast kasować na stałe.
@@ -26,6 +27,7 @@ pub fn run() {
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|_app| {
+            appstore::init();
             // Linux (AppImage, dev) i Windows: schemat trzeba zarejestrować w systemie przy starcie
             #[cfg(any(target_os = "linux", windows))]
             {
@@ -34,7 +36,16 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![git::git_sync, move_to_trash])
+        .invoke_handler(tauri::generate_handler![
+            git::git_sync,
+            move_to_trash,
+            appstore::appstore_build,
+            appstore::iap_products,
+            appstore::iap_purchase,
+            appstore::iap_entitlements,
+            appstore::bookmark_create,
+            appstore::bookmark_resolve
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Iggy Research");
 }

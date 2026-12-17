@@ -43,6 +43,7 @@ import { pickPrompt, Purpose, isExercise, isTherapy, EXERCISE_MINUTES, exerciseT
 import { loadCatalog, modelInfo, formatPrice, CatalogCache } from "./models";
 import { createModelPicker } from "./modelpicker";
 import { setMediaResolver, embedHtml, kindOf, parseEmbed, mediaUrl } from "./media";
+import { appStore, initAppStore, rememberDir, reopenDir, restore as restorePurchases, showPlanDialog } from "./appstore";
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 
@@ -1030,6 +1031,7 @@ async function pickRoot() {
   if (typeof dir !== "string") return;
   vault.root = dir;
   store.set("rootDir", dir);
+  await rememberDir(store, dir); // App Sandbox: dostęp do katalogu po ponownym uruchomieniu
   await refreshVault();
 }
 async function refreshVault() {
@@ -2119,7 +2121,7 @@ const sync = new Sync({
     el.classList.toggle("clickable", !!onClick);
     el.onclick = onClick ?? null;
   },
-  openPlan: (url) => { openUrl(url).catch(() => {}); },
+  openPlan: (url) => openPlan(url),
   changed: async (paths) => {
     await refreshVault();
     // otwarty plik zmienił się na innym urządzeniu: wczytaj go, o ile nie ma tu niezapisanych zmian
@@ -2293,6 +2295,20 @@ function openSync() {
   (f.email as HTMLInputElement).onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); login(); } };
   $("#sync-now").onclick = () => run(() => { telemetry.track("sync.run"); return sync.sync(); });
   $("#sync-logout").onclick = () => run(async () => { await sync.logout(); $("#sync-status").textContent = ""; await show(); });
+  $("#sync-delete").onclick = async () => {
+    if (!(await ask(t("sync.deleteAsk"), { title: "Iggy Research", kind: "warning" }))) return;
+    $("#sync-delete-row").hidden = false;
+    (f.deleteConfirm as HTMLInputElement).placeholder = sync.account?.username ?? "";
+    (f.deleteConfirm as HTMLInputElement).focus();
+  };
+  $("#sync-delete-confirm").onclick = () => run(async () => {
+    const apple = await sync.deleteAccount((f.deleteConfirm as HTMLInputElement).value);
+    (f.deleteConfirm as HTMLInputElement).value = "";
+    $("#sync-delete-row").hidden = true;
+    $("#sync-status").textContent = "";
+    await show();
+    $("#sync-msg").textContent = t(apple ? "sync.deletedApple" : "sync.deleted");
+  });
   $("#sync-unlock").onclick = () => run(async () => {
     const pass = (f.passphrase as HTMLInputElement).value;
     if (pass.length < 8) { msg.textContent = t("sync.passphrase") + ": min. 8"; return; }
@@ -2367,9 +2383,17 @@ function showError(el: HTMLElement, e: any) {
     b.type = "button";
     b.className = "link";
     b.textContent = t("plan.see");
-    b.onclick = () => { openUrl(e.url).catch(() => {}); };
+    b.onclick = () => openPlan(e.url);
     el.append(" ", b);
   }
+}
+
+/** Plan: w buildzie Mac App Store okno zakupu w aplikacji, w pozostałych strona planu w przeglądarce. */
+function openPlan(url: string) {
+  if (appStore.build) {
+    const acc = sync.account;
+    void showPlanDialog(acc && { server: acc.server, token: acc.token }, () => { sync.sync().catch(() => {}); });
+  } else openUrl(url).catch(() => {});
 }
 
 const DEFAULT_SERVER = "https://iggy-research.com"; // serwer Iggy; własny (self-hosting) w opcjach zaawansowanych
@@ -2894,7 +2918,14 @@ function applyLanguage() {
 // ---------- Init ----------
 (async () => {
   store = await load("settings.json", { autoSave: true, defaults: {} });
+  await initAppStore();
+  if (appStore.build) $("#git-section").hidden = true; // App Sandbox nie uruchamia zewnętrznego git
   await sync.init();
+  if (appStore.build && sync.account) {
+    // Subskrypcje z App Store (np. kupione na innym Macu) trafiają na serwer
+    const acc = sync.account;
+    void restorePurchases({ server: acc.server, token: acc.token }).catch(() => {});
+  }
   void refreshIggyUsage();
   gitRemote = (await store.get<string>("gitRemote")) ?? "";
   syncExcluded = (await store.get<string[]>("syncExcluded")) ?? [];
@@ -2918,6 +2949,7 @@ function applyLanguage() {
   favorites = new Set((await store.get<string[]>("favorites")) ?? []);
   expanded = new Set((await store.get<string[]>("libExpanded")) ?? []);
   vault.root = (await store.get<string>("rootDir")) ?? null;
+  if (vault.root) await reopenDir(store, vault.root); // App Sandbox: zapamiętany dostęp do katalogu
   await vault.scan();
   const last = await store.get<string>("lastFile");
   if (last) {

@@ -109,6 +109,13 @@ export class Sync {
     await this.d.store().set("syncState", null);
   }
 
+  /** Usuwa konto na serwerze na stałe (notatki lokalne zostają). Zwraca, czy została aktywna subskrypcja App Store. */
+  async deleteAccount(confirm: string): Promise<boolean> {
+    const r = await this.api<{ apple_subscription_active: boolean }>("auth/me", { method: "DELETE", body: JSON.stringify({ confirm }) });
+    await this.logout(false);
+    return !!r?.apple_subscription_active;
+  }
+
   /** Ustawienia aplikacji między urządzeniami (bez klucza API). */
   pushSettings = (data: object) => this.account ? this.api("sync/settings", { method: "PUT", body: JSON.stringify(data) }).catch(() => {}) : Promise.resolve();
   pullSettings = () => this.api<Record<string, any>>("sync/settings");
