@@ -41,7 +41,6 @@ Every tool of the AI editor in one place: what each one does and when to reach f
 **Starting and finishing**
 - **Starter questions.** Instead of an outline, five questions. Your answers become the text.
 - **Pre-publication check.** Facts, numbers and quotes to verify, inconsistencies, typos.
-- **Conversation with readers.** Readers' replies to a published post turned into threads, questions, disagreement and topics for the next note.
 
 **Organising raw text** (also offered after a [[Writing sessions|writing session]])
 - **Centre of gravity.** The 2–3 most alive sentences and questions for the next round of writing.

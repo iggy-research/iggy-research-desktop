@@ -13,6 +13,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { createEditor, paragraphAt, Paragraph, FocusMode } from "./editor";
 import { analyzeParagraph, splitFixes, TextFix, sessionTool, parseCandidates, nudgeQuestion, summarizeNote, suggestLinks, findCliches, devilsAdvocate, pastSelf, parseCliches, textTool, socraticTurn, ChatMessage, notesTool, conversationTool, voiceToBullets, AiSettings, DEFAULT_SETTINGS, migrateSettings, missingConfig, setIggyAccount, setOnIggyUsage, refreshIggyUsage, autoAiAllowed, viaIggy, IggyUsage, iggyUsage, modelFor, setOnModelUsed, Task, TASK_LIST, taskLabel, defaultPrompt, isDefaultPrompt, analyzePrompt } from "./ai";
 import { t, setUiLang, applyI18n, uiLang, UI_LANGS } from "./i18n";
+import { addDialogClose } from "./dialogs";
 import { detectLanguage, DOC_LANGS } from "./lang";
 import { Sync } from "./sync";
 import { PlanRequiredError } from "./plan";
@@ -1966,6 +1967,7 @@ function apply() {
 }
 const toggle = (k: "typewriter" | "preview" | "ai" | "library" | "live") => { ui[k] = !ui[k]; apply(); if (!ui.preview) editor.view.focus(); };
 
+const RSS_ENABLED = false;
 const cmds: Record<string, () => void> = {
   focus: () => {
     const order: FocusMode[] = ["off", "paragraph", "sentence"];
@@ -1982,7 +1984,8 @@ const cmds: Record<string, () => void> = {
   help: () => { openWelcome(); },
   history: () => { openHistory(); },
   publish: () => { openPublish(); },
-  reader: () => { openReader(); },
+  // Czytnik RSS tymczasowo wyłączony (przycisk ukryty w index.html); włącz: RSS_ENABLED = true i usuń hidden
+  reader: () => { if (RSS_ENABLED) openReader(); },
   sync: () => { openSync(); },
   session: () => (session ? endSession() : openSessionDialog()),
 };
@@ -2293,7 +2296,30 @@ function openSync() {
   resendBtn.onclick = () => { (f.code as HTMLInputElement).value = ""; codeRow.hidden = true; sendCode(); };
   (f.code as HTMLInputElement).onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); login(); } };
   (f.email as HTMLInputElement).onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); login(); } };
-  $("#sync-now").onclick = () => run(() => { telemetry.track("sync.run"); return sync.sync(); });
+  $("#sync-now").onclick = async () => {
+    telemetry.track("sync.run");
+    const btn = $("#sync-now") as HTMLButtonElement, st = $("#sync-now-status");
+    const say = (cls: string, text: string, spin = false) => {
+      st.hidden = false; st.className = `sync-now-status ${cls}`;
+      st.innerHTML = spin ? `<span class="spinner" aria-hidden="true"></span>` : "";
+      st.append(text);
+    };
+    msg.textContent = "";
+    btn.classList.add("busy");
+    say("busy", t("sync.busy"), true);
+    dlg.querySelectorAll("button").forEach((b) => (b.disabled = true));
+    try {
+      const r = await sync.sync();
+      const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      if (!r.ok) say("err", r.message);
+      else say("ok", `✓ ${t("sync.okAt", { time })} · ${r.down || r.up ? t("sync.counts", { down: r.down, up: r.up }) : t("sync.upToDate")}`);
+    } catch (e: any) {
+      say("err", t("sync.failed", { err: e?.message ?? e }));
+    } finally {
+      btn.classList.remove("busy");
+      dlg.querySelectorAll("button").forEach((b) => (b.disabled = false));
+    }
+  };
   $("#sync-plan").onclick = () => openPlan(`${(sync.account?.server ?? "https://iggy-research.com").replace(/\/+$/, "")}/app/plan`, t("iap.intro"));
   $("#sync-logout").onclick = () => run(async () => { await sync.logout(); $("#sync-status").textContent = ""; await show(); });
   $("#sync-delete").onclick = async () => {
@@ -2903,6 +2929,8 @@ const SEARCH_PL: Record<string, string> = {
   "replaced $ matches": "zamieniono: $", "replaced match on line $": "zamieniono w linii $",
   "on line": "w linii", "Go to line": "Idź do linii", "go": "idź",
 };
+document.querySelectorAll<HTMLDialogElement>("dialog").forEach(addDialogClose);
+
 function applyLanguage() {
   setUiLang(langPrefs.ui);
   applyI18n();

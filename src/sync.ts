@@ -19,6 +19,9 @@ interface SyncState {
   seq: number; root: string; e2e: boolean;
   files: Record<string, FileState>; // notatki: rel -> stan
   assetSeq?: number; assets?: Record<string, FileState>; // załączniki: rel -> stan
+  /** Kopie na serwerze, których nie pobieramy (poza wybranym zakresem): rel -> klucz. Bez tego po
+   *  ponownym logowaniu albo nowej instalacji aplikacja nie wiedziałaby, co usunąć z serwera. */
+  remote?: Record<string, string>;
 }
 const MAX_ASSET_BYTES = 25 * 1024 * 1024;
 
@@ -38,10 +41,20 @@ export interface SyncDeps {
   device: string;
 }
 
+/** Wynik ręcznej synchronizacji — do pokazania w oknie konta. */
+export type SyncResult = { ok: true; down: number; up: number } | { ok: false; message: string };
+
+/** Zapamiętuje (albo zapomina, gdy usunięta) kopię na serwerze, której nie pobieramy. */
+function trackRemote(state: SyncState, rel: string, item: { key: string; deleted?: boolean }) {
+  state.remote ??= {};
+  if (item.deleted) delete state.remote[rel];
+  else state.remote[rel] = item.key;
+}
+
 export class Sync {
   account: Account | null = null;
   private keys: E2EKeys | null = null;
-  private running: Promise<void> | null = null;
+  private running: Promise<SyncResult> | null = null;
   private timer: number | undefined;
 
   constructor(private d: SyncDeps) {}
@@ -160,7 +173,9 @@ export class Sync {
   /** Ile notatek wysłanych wcześniej jest teraz wyłączonych z synchronizacji (ich kopie są na serwerze). */
   async excludedOnServer(): Promise<string[]> {
     const state = await this.d.store().get<SyncState>("syncState");
-    return state ? [...Object.keys(state.files), ...Object.keys(state.assets ?? {})].filter((rel) => !this.d.included(rel)) : [];
+    if (!state) return [];
+    const rels = new Set([...Object.keys(state.files), ...Object.keys(state.assets ?? {}), ...Object.keys(state.remote ?? {})]);
+    return [...rels].filter((rel) => !this.d.included(rel));
   }
 
   /** Usuwa z serwera kopie wyłączonych notatek (bez rekordu usunięcia — inne urządzenia zachowują pliki). */
@@ -170,13 +185,16 @@ export class Sync {
     const assets = state.assets ?? {};
     const rels = Object.keys(state.files).filter((rel) => !this.d.included(rel));
     const assetRels = Object.keys(assets).filter((rel) => !this.d.included(rel));
-    if (!rels.length && !assetRels.length) return 0;
-    const keys = [...rels.map((r) => state.files[r].key), ...assetRels.map((r) => assets[r].key)];
+    const remote = state.remote ?? {};
+    const remoteRels = Object.keys(remote).filter((rel) => !this.d.included(rel) && !state.files[rel] && !assets[rel]);
+    if (!rels.length && !assetRels.length && !remoteRels.length) return 0;
+    const keys = [...rels.map((r) => state.files[r].key), ...assetRels.map((r) => assets[r].key), ...remoteRels.map((r) => remote[r])];
     await this.api("sync/purge", { method: "POST", body: JSON.stringify({ keys }) });
     for (const r of rels) delete state.files[r]; // po ponownym włączeniu wyślą się jako nowe
     for (const r of assetRels) delete assets[r];
+    for (const r of [...rels, ...assetRels, ...remoteRels]) delete remote[r];
     await this.d.store().set("syncState", state);
-    return rels.length + assetRels.length;
+    return rels.length + assetRels.length + remoteRels.length;
   }
 
   /** Po poszerzeniu zakresu: pobierz wszystko od początku (wersje, które już mamy, zostaną pominięte). */
@@ -193,28 +211,32 @@ export class Sync {
   private soon: number | undefined;
   afterSave() { clearTimeout(this.soon); if (this.account) this.soon = window.setTimeout(() => this.sync().catch(() => {}), 3000); }
 
-  sync(): Promise<void> {
+  sync(): Promise<SyncResult> {
     if (!this.running) this.running = this.syncOnce().finally(() => { this.running = null; });
-    return this.running;
+    return this.running!;
   }
 
-  private async syncOnce() {
+  private async syncOnce(): Promise<SyncResult> {
     const root = this.d.root();
-    if (!this.account) return;
-    if (!root) { this.d.status(t("sync.noRoot"), true); return; }
+    if (!this.account) return { ok: false, message: t("sync.title") };
+    if (!root) { this.d.status(t("sync.noRoot"), true); return { ok: false, message: t("sync.noRoot") }; }
     this.d.status(t("sync.running"));
     try {
       const st = await this.serverState();
-      if (st.e2e && !this.keys) { this.d.status(t("sync.needPassphrase"), true); return; }
+      if (st.e2e && !this.keys) { this.d.status(t("sync.needPassphrase"), true); return { ok: false, message: t("sync.needPassphrase") }; }
       if (!st.e2e && this.keys) { this.keys = null; await this.d.store().set("syncKey", null); }
       let state = (await this.d.store().get<SyncState>("syncState")) ?? null;
-      if (!state || state.root !== root || state.e2e !== !!st.e2e) state = { seq: 0, root, e2e: !!st.e2e, files: {} };
+      if (!state || state.root !== root || state.e2e !== !!st.e2e) state = { seq: 0, root, e2e: !!st.e2e, files: {}, remote: {} };
+      // stan sprzed śledzenia kopii spoza zakresu: raz przejdź listę zmian od początku (znane wersje są pomijane)
+      if (!state.remote) { state.remote = {}; state.seq = 0; state.assetSeq = 0; }
       const touched: string[] = [];
+      let down = 0;
 
       // 1. Pobierz zmiany z serwera
       for (;;) {
         const ch = await this.api<{ seq: number; more: boolean; notes: any[] }>(`sync/changes?since=${state.seq}`);
         for (const n of ch.notes) await this.applyRemote(root, state, n, touched);
+        down += ch.notes.length;
         state.seq = ch.seq;
         if (!ch.more) break;
       }
@@ -265,6 +287,7 @@ export class Sync {
       await this.d.store().set("syncState", state);
       if (touched.length) await this.d.changed(touched);
       this.d.status(t("sync.done", { time: new Date().toLocaleTimeString() }));
+      return { ok: true, down, up: changes.length };
     } catch (e: any) {
       if (e instanceof PlanRequiredError) this.d.status(t("plan.syncStatus"), true, () => this.d.openPlan?.(e.url));
       else this.d.status(t("sync.failed", { err: e?.message ?? e }), true);
@@ -307,7 +330,7 @@ export class Sync {
     const assets = state.assets;
     for (;;) {
       const ch: { seq: number; more: boolean; assets: any[] } = await this.api(`sync/assets/changes?since=${state.assetSeq}`);
-      for (const a of ch.assets) await this.applyRemoteAsset(root, assets, a, touched);
+      for (const a of ch.assets) await this.applyRemoteAsset(root, assets, a, touched, false, state);
       state.assetSeq = ch.seq;
       if (!ch.more) break;
     }
@@ -331,9 +354,11 @@ export class Sync {
     }
   }
 
-  private async applyRemoteAsset(root: string, assets: Record<string, FileState>, a: any, touched: string[], conflict = false) {
+  private async applyRemoteAsset(root: string, assets: Record<string, FileState>, a: any, touched: string[], conflict = false, state?: SyncState) {
     const rel: string = a.encrypted ? await decrypt(this.keys!, a.path) : a.path;
-    if (!isSafeRel(rel) || !this.d.included(rel)) return;
+    if (!isSafeRel(rel)) return;
+    if (!this.d.included(rel)) { if (state) trackRemote(state, rel, a); return; }
+    if (state?.remote) delete state.remote[rel];
     const prev = assets[rel];
     if (!conflict && prev && prev.key === a.key && prev.version >= a.version) return; // echo własnej wysyłki
     const path = join(root, ...rel.split("/"));
@@ -365,7 +390,9 @@ export class Sync {
   /** Zapisuje notatkę z serwera na dysk; gdy lokalny plik też się zmienił, zachowuje go jako kopię konfliktu. */
   private async applyRemote(root: string, state: SyncState, n: any, touched: string[], conflict = false) {
     const rel: string = n.encrypted ? await decrypt(this.keys!, n.path) : n.path;
-    if (!isSafeRel(rel) || !this.d.included(rel)) return; // poza wybranym zakresem — nie zapisujemy na dysku
+    if (!isSafeRel(rel)) return;
+    if (!this.d.included(rel)) { trackRemote(state, rel, n); return; } // poza wybranym zakresem — nie zapisujemy na dysku
+    if (state.remote) delete state.remote[rel];
     const content: string = n.deleted ? "" : n.encrypted && n.content ? await decrypt(this.keys!, n.content) : n.content;
     const path = join(root, ...rel.split("/"));
     const prev = state.files[rel];

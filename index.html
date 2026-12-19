@@ -17,9 +17,9 @@
         <button data-cmd="focus" data-i18n-title="tb.focus">Focus</button>
         <button data-cmd="typewriter" data-i18n-title="tb.typewriter">Typewriter</button>
         <button data-cmd="preview" data-i18n-title="tb.preview" data-i18n="tb.previewLabel"></button>
-        <button data-cmd="ai" data-i18n-title="tb.ai">AI</button>
         <button data-cmd="session" data-i18n-title="tb.session" data-i18n="tb.sessionLabel"></button>
-        <button data-cmd="reader" data-i18n-title="tb.reader" class="icon-btn"><svg class="tb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="1.6" fill="currentColor" stroke="none"/><path d="M5 11a8 8 0 0 1 8 8"/><path d="M5 4.5a14.5 14.5 0 0 1 14.5 14.5"/></svg></button>
+        <button data-cmd="ai" data-i18n-title="tb.ai">AI</button>
+        <button data-cmd="reader" data-i18n-title="tb.reader" class="icon-btn" hidden><svg class="tb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="1.6" fill="currentColor" stroke="none"/><path d="M5 11a8 8 0 0 1 8 8"/><path d="M5 4.5a14.5 14.5 0 0 1 14.5 14.5"/></svg></button>
         <button data-cmd="publish" data-i18n-title="tb.publish" class="icon-btn"><svg class="tb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>
         <button data-cmd="history" data-i18n-title="tb.history" class="icon-btn"><svg class="tb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4v4.5H8"/><path d="M12 7.5V12l3 2"/></svg></button>
         <button data-cmd="sync" data-i18n-title="tb.sync" class="icon-btn"><svg class="tb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.96A6.2 6.2 0 0 0 6.2 9.6 4.5 4.5 0 0 0 7 18.5z"/></svg></button>
@@ -72,7 +72,7 @@
             <span class="ai-more">
               <button id="ai-more" data-i18n="ai.more" aria-haspopup="menu"></button>
               <span id="ai-more-menu" role="menu" hidden>
-                <button role="menuitem" data-tool="conversation" data-i18n="ai.conversation" data-i18n-title="ai.conversationHint"></button>
+                <button role="menuitem" data-tool="conversation" data-i18n="ai.conversation" data-i18n-title="ai.conversationHint" hidden></button>
                 <button role="menuitem" data-tool="socratic" data-i18n="ai.socratic" data-i18n-title="ai.socraticHint"></button>
                 <button role="menuitem" data-tool="connections" data-i18n="ai.connections" data-i18n-title="ai.connectionsHint"></button>
                 <button role="menuitem" data-tool="resurface" data-i18n="ai.resurface" data-i18n-title="ai.resurfaceHint"></button>
@@ -273,6 +273,7 @@
             <button type="button" id="sync-logout" data-i18n="sync.logout"></button>
             <button type="button" id="sync-delete" class="link" data-i18n="sync.deleteAccount"></button>
           </div>
+          <p id="sync-now-status" class="sync-now-status" role="status" aria-live="polite" hidden></p>
           <div id="sync-delete-row" hidden>
             <p class="hint" data-i18n="sync.deleteHint"></p>
             <div class="btn-row">

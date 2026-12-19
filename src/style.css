@@ -278,6 +278,21 @@ dialog input[type=range] { display: block; width: 100%; margin-top: 6px; accent-
 #font-sample .sample-h { font-family: var(--serif-display); font-weight: var(--heading-weight); font-size: 1.9em; line-height: 1.1; }
 #font-sample p { margin: 8px 0 0; }
 dialog { max-height: 90vh; overflow-y: auto; }
+dialog { padding: 16px 20px; }
+/* krzyżyk zawsze widoczny w rogu, także po przewinięciu */
+dialog > .dlg-x {
+  position: sticky; top: 0; float: right; z-index: 2;
+  margin: -6px -10px 0 8px; width: 28px; height: 28px; padding: 0;
+  display: grid; place-items: center; border: 0; border-radius: 6px;
+  background: var(--bg); color: var(--muted); cursor: pointer;
+}
+dialog > .dlg-x:hover { color: var(--fg); background: var(--panel); }
+/* przyciski (Zapisz / Anuluj / Zamknij) przyklejone do dołu okna */
+dialog menu:last-child {
+  position: sticky; bottom: -16px; z-index: 1;
+  margin: 12px 0 -16px; padding: 12px 0 16px;
+  background: var(--bg); border-top: 1px solid var(--border);
+}
 
 /* tabele w edytorze też na środku kolumny */
 .cm-lp-table table { margin: 0 auto; }
@@ -535,3 +550,14 @@ dialog input.code-input { font-family: var(--font-body); font-size: 20px; letter
 .iap-row button { width: 100%; text-align: left; }
 .iap-row p { margin: 4px 0 0; }
 .iap-legal a { color: inherit; }
+
+/* ręczna synchronizacja: wskaźnik i wynik pod przyciskami */
+.sync-now-status { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+.sync-now-status.ok { color: var(--fg); }
+.sync-now-status.err { color: #d9534f; }
+.spinner {
+  width: 12px; height: 12px; flex: none; border-radius: 50%;
+  border: 2px solid var(--border); border-top-color: var(--accent);
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }

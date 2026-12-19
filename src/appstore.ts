@@ -2,6 +2,7 @@
  * Build Mac App Store: plany kupowane w aplikacji (StoreKit 2) i dostęp do katalogu notatek w App Sandbox.
  * W innych buildach (DMG, Windows, Linux) appStore.build = false i nic tu się nie dzieje: plan kupuje się na stronie.
  */
+import { addDialogClose } from "./dialogs";
 import { invoke } from "@tauri-apps/api/core";
 import { t } from "./i18n";
 
@@ -84,6 +85,7 @@ export async function showPlanDialog(acc: Acc | null, onChange: () => void, intr
     <p class="iap-msg muted"></p><p class="small muted iap-legal"></p>
     <menu><button type="button" class="iap-restore link"></button><button type="button" class="iap-close"></button></menu>`;
   document.body.append(dlg);
+  addDialogClose(dlg);
   const $ = <T extends HTMLElement>(s: string) => dlg.querySelector(s) as T;
   const msg = $(".iap-msg");
   $(".iap-intro").textContent = intro;
