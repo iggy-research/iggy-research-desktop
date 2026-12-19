@@ -29,8 +29,8 @@ Notes link into a second brain, and a finished thought goes to your blog, newsle
   open the same folder in any other editor.
 - 🤖 **Your model, your choice.** Use your own [OpenRouter](https://openrouter.ai) key, a **local model**
   (Ollama, LM Studio — nothing leaves your computer), or sign in and use AI without a key.
-- 🚀 **Write → think → publish in one place.** A focused editor, a linked second brain, an RSS reader and publishing to
-  a blog, newsletter, WordPress or Ghost.
+- 🚀 **Write → think → publish in one place.** A focused editor, a linked second brain and publishing to a blog,
+  newsletter, WordPress or Ghost.
 - ⚡ **Small and fast.** Tauri 2 with the system WebView: about 10 MB, not ~150 MB as with Electron.
 - 🔓 **Open source.** AGPL-3.0, so anyone can check what the app sends and how end-to-end encryption works.
 
@@ -38,7 +38,7 @@ Notes link into a second brain, and a finished thought goes to your blog, newsle
 
 - [Download and install](#-download-and-install)
 - [Features](#-features) — [Writing](#-writing) · [AI editor](#-ai-editor) · [Writing sessions](#️-writing-sessions) ·
-  [Second brain](#-second-brain) · [Sync](#️-sync-and-accounts) · [Publishing](#-publishing) · [RSS](#-rss-reader)
+  [Second brain](#-second-brain) · [Sync](#️-sync-and-accounts) · [Publishing](#-publishing)
 - [Free and paid](#-free-and-paid)
 - [Privacy and data](#-privacy-and-data)
 - [Keyboard shortcuts](#️-keyboard-shortcuts)
@@ -194,12 +194,6 @@ Open **↗** (⌘/Ctrl+Shift+U):
 - **WordPress** (application password) and **Ghost** (Admin API key) — publish as a draft or live.
 - **Substack** — copies the note as formatted text for its editor (Substack has no publishing API).
 
-### 📰 RSS reader
-
-**≋** opens a reader for blogs, newsletters and journals. Add a feed or just a site address (the feed is discovered
-automatically). Read in the app, open in the browser, or **save an article as a note** in `Sources/`
-with the article quoted and a *My thoughts* section.
-
 ### ⚙️ Settings
 
 **⚙** (⌘/Ctrl+,): interface language (English / Polish) and document language, fonts and text size, autosave,
@@ -287,7 +281,7 @@ npx tsc --noEmit       # typecheck
 | `src/ai.ts`, `models.ts`, `modelpicker.ts`, `prompts.ts` | AI tasks and prompts, model catalog (OpenRouter, Ollama, LM Studio), model picker |
 | `src/related.ts`, `cliches.ts`, `audio.ts` | Local note selection, editor underlines, voice recording → WAV |
 | `src/sync.ts`, `crypto.ts` | Offline-first sync of notes and attachments, end-to-end encryption |
-| `src/publish.ts`, `rss.ts` | Publishing, export and integrations; RSS/Atom reader |
+| `src/publish.ts`, `rss.ts` | Publishing, export and integrations; RSS/Atom reader (switched off for now) |
 | `src/i18n.ts`, `lang.ts` | Interface translations (EN/PL), document language detection |
 | `src/welcome*.ts` | Welcome notes |
 | `src/telemetry.ts` | Opt-in anonymous usage stats |

@@ -3007,6 +3007,9 @@ function applyLanguage() {
 // ---------- Init ----------
 (async () => {
   store = await load("settings.json", { autoSave: true, defaults: {} });
+  // zanim cokolwiek wywoła apply(), które zapisuje `ui` — inaczej domyślny widok nadpisałby zapisany
+  Object.assign(ui, (await store.get("ui")) ?? {});
+  if (typeof ui.focus !== "string") ui.focus = ui.focus ? "paragraph" : "off"; // stary format ustawień
   await initAppStore();
   if (appStore.build) $("#git-section").hidden = true; // App Sandbox nie uruchamia zewnętrznego git
   // aktualizacje: w buildzie App Store robi to App Store
@@ -3039,8 +3042,6 @@ function applyLanguage() {
   sessionCache = (await store.get<SessionRecord[]>("writingSessions")) ?? [];
   appearance = { ...DEFAULT_APPEARANCE, ...((await store.get<Appearance>("appearance")) ?? {}) };
   applyAppearance(appearance);
-  Object.assign(ui, (await store.get("ui")) ?? {});
-  if (typeof ui.focus !== "string") ui.focus = ui.focus ? "paragraph" : "off"; // stary format ustawień
   favorites = new Set((await store.get<string[]>("favorites")) ?? []);
   expanded = new Set((await store.get<string[]>("libExpanded")) ?? []);
   vault.root = (await store.get<string>("rootDir")) ?? null;
