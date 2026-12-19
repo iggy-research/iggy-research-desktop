@@ -249,6 +249,7 @@ button.primary { background: var(--accent); color: #fff; }
 #preview h3 { font-size: 1.5em; }
 #wordmark { font-family: var(--serif-display); font-size: 15px; color: var(--fg); letter-spacing: .01em; }
 #wordmark em { font-style: italic; }
+#wordmark svg { height: 14px; width: auto; margin-right: 5px; vertical-align: -1px; }
 
 /* Ulubione */
 #fav-star.on svg { fill: currentColor; }
