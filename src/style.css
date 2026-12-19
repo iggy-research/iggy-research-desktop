@@ -561,3 +561,33 @@ dialog input.code-input { font-family: var(--font-body); font-size: 20px; letter
   animation: spin .8s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* Notatki powitalne w oknie podglądu */
+dialog.welcome-view { width: min(980px, 94vw); }
+.wv-wrap { display: grid; grid-template-columns: 190px 1fr; gap: 20px; min-height: 0; }
+.wv-list { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; align-self: start; }
+.wv-list a { color: var(--muted); text-decoration: none; padding: 5px 8px; border-radius: 5px; font-size: 12.5px; }
+.wv-list a:hover { color: var(--fg); background: var(--panel); }
+.wv-list a.on { color: var(--fg); background: var(--panel); font-weight: 600; }
+.wv-body { font-family: var(--font-body); font-size: 15px; line-height: 1.6; max-width: 680px; }
+.wv-body h1, .wv-body h2, .wv-body h3 { font-family: var(--serif-display, inherit); line-height: 1.2; }
+.wv-body img { max-width: 100%; height: auto; }
+.wv-body a.wv-link { color: var(--accent); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); cursor: pointer; }
+.wv-body mark { background: color-mix(in srgb, #ffd400 40%, transparent); color: inherit; }
+.wv-body .tag { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 1em; padding: .05em .5em; font-size: .9em; }
+.wv-body .callout { border: none; background: rgba(var(--c), .1); border-radius: 6px; padding: 10px 14px; margin: 1.2em 0; }
+.wv-body .callout-title { color: rgb(var(--c)); font-weight: 700; }
+.wv-body pre { background: var(--panel); padding: 10px 12px; border-radius: 6px; overflow-x: auto; font-size: 13px; }
+.wv-body code { font-size: .9em; }
+.wv-body table { border-collapse: collapse; }
+.wv-body th, .wv-body td { border: 1px solid var(--border); padding: 4px 8px; }
+@media (max-width: 720px) { .wv-wrap { grid-template-columns: 1fr; } .wv-list { position: static; flex-direction: row; flex-wrap: wrap; } }
+
+/* przeciąganie w bibliotece */
+.lib-ghost {
+  position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none;
+  padding: 3px 10px; border-radius: 5px; font-size: 12.5px; white-space: nowrap;
+  background: var(--panel); color: var(--fg); border: 1px solid var(--border); box-shadow: 0 4px 14px rgba(0,0,0,.25);
+}
+body.lib-dragging, body.lib-dragging * { cursor: grabbing !important; user-select: none !important; }
+#lib-tree.drop { outline: 1px dashed var(--accent); outline-offset: -2px; border-radius: 6px; }

@@ -14,6 +14,7 @@ import { createEditor, paragraphAt, Paragraph, FocusMode } from "./editor";
 import { analyzeParagraph, splitFixes, TextFix, sessionTool, parseCandidates, nudgeQuestion, summarizeNote, suggestLinks, findCliches, devilsAdvocate, pastSelf, parseCliches, textTool, socraticTurn, ChatMessage, notesTool, conversationTool, voiceToBullets, AiSettings, DEFAULT_SETTINGS, migrateSettings, missingConfig, setIggyAccount, setOnIggyUsage, refreshIggyUsage, autoAiAllowed, viaIggy, IggyUsage, iggyUsage, modelFor, setOnModelUsed, Task, TASK_LIST, taskLabel, defaultPrompt, isDefaultPrompt, analyzePrompt } from "./ai";
 import { t, setUiLang, applyI18n, uiLang, UI_LANGS } from "./i18n";
 import { addDialogClose } from "./dialogs";
+import { showWelcomeViewer } from "./welcomeview";
 import { detectLanguage, DOC_LANGS } from "./lang";
 import { Sync } from "./sync";
 import { PlanRequiredError } from "./plan";
@@ -1142,6 +1143,56 @@ async function movePath(src: string, dest: string, isDir: boolean) {
 }
 
 /** Upuszczenie przeciąganej notatki albo katalogu do katalogu `targetRel` ("" = katalog główny). */
+/** Przeciąganie w drzewie biblioteki myszą (zdarzenia wskaźnika, nie HTML5 drag and drop:
+ *  w Tauri natywne upuszczanie plików z Findera przechwytuje zdarzenia drop w oknie).
+ *  Upuszczenie na katalog = przeniesienie do niego, w puste miejsce drzewa = do katalogu głównego. */
+function makeDraggable(li: HTMLElement, item: { path: string; rel: string; isDir: boolean }, label: string) {
+  li.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest("input, textarea")) return;
+    const tree = $("#lib-tree");
+    const sx = e.clientX, sy = e.clientY;
+    let ghost: HTMLElement | null = null, over: HTMLElement | null = null;
+    const targetAt = (x: number, y: number) => {
+      const el = document.elementFromPoint(x, y) as HTMLElement | null;
+      if (!el || !tree.contains(el)) return null;
+      return el.closest<HTMLElement>("li.folder") ?? tree;
+    };
+    const setOver = (t: HTMLElement | null) => { if (t === over) return; over?.classList.remove("drop"); over = t; over?.classList.add("drop"); };
+    const move = (ev: PointerEvent) => {
+      if (!ghost) {
+        if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
+        ghost = document.createElement("div");
+        ghost.className = "lib-ghost";
+        ghost.textContent = `${item.isDir ? "📁 " : ""}${label}`;
+        document.body.append(ghost);
+        document.body.classList.add("lib-dragging");
+      }
+      ghost.style.transform = `translate(${ev.clientX + 12}px, ${ev.clientY + 10}px)`;
+      setOver(targetAt(ev.clientX, ev.clientY));
+    };
+    const end = (ev: PointerEvent) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      if (!ghost) return; // zwykłe kliknięcie
+      ghost.remove();
+      document.body.classList.remove("lib-dragging");
+      // kliknięcie, które przeglądarka wyśle po puszczeniu przycisku, nie ma otwierać notatki / zwijać katalogu
+      const swallow = (c: Event) => { c.stopPropagation(); c.preventDefault(); };
+      window.addEventListener("click", swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
+      const target = ev.type === "pointerup" ? over : null;
+      setOver(null);
+      if (!target) return;
+      dragging = item;
+      void dropInto(target === tree ? "" : target.dataset.dir ?? "");
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  });
+}
+
 async function dropInto(targetRel: string) {
   const d = dragging; dragging = null;
   if (!d || !vault.root) return;
@@ -1287,8 +1338,7 @@ function renderLibrary() {
     li.classList.toggle("active", n.path === filePath);
     li.classList.toggle("fav", favorites.has(n.path));
     li.onclick = () => openPath(n.path);
-    li.draggable = true;
-    li.ondragstart = (e) => { dragging = { path: n.path, rel: n.rel, isDir: false }; e.dataTransfer?.setData("text/plain", n.rel); };
+    makeDraggable(li, { path: n.path, rel: n.rel, isDir: false }, n.name);
     li.oncontextmenu = (e) => showLibMenu(e, [
       [t("lib.rename"), () => renameEntry(li, n.path, false)],
       [t("lib.moveTo"), () => setTimeout(() => moveToMenu(e, n.path, n.rel, false))],
@@ -1370,11 +1420,8 @@ function renderLibrary() {
         saveExpanded();
         renderLibrary();
       };
-      li.draggable = true;
-      li.ondragstart = (e) => { dragging = { path: absOf(d), rel: d, isDir: true }; e.dataTransfer?.setData("text/plain", d); };
-      li.ondragover = (e) => { if (dragging) { e.preventDefault(); li.classList.add("drop"); } };
-      li.ondragleave = () => li.classList.remove("drop");
-      li.ondrop = (e) => { e.preventDefault(); e.stopPropagation(); li.classList.remove("drop"); void dropInto(d); };
+      li.dataset.dir = d;
+      makeDraggable(li, { path: absOf(d), rel: d, isDir: true }, d.split("/").pop()!);
       li.oncontextmenu = (e) => showLibMenu(e, [
         [t("lib.newNoteHere"), () => { selectedDir = d; expanded.add(d); void newNote(); }],
         [t("lib.newFolderHere"), () => { selectedDir = d; expanded.add(d); void newFolder(); }],
@@ -1449,10 +1496,6 @@ $("#lib-pick").onclick = pickRoot;
 $("#lib-new").onclick = newNote;
 $("#lib-new-folder").onclick = () => void newFolder();
 $("#lib-collapse").onclick = () => { expanded.clear(); selectedDir = ""; saveExpanded(); renderLibrary(); };
-// upuszczenie poza katalogiem = przeniesienie do katalogu głównego
-$("#lib-tree").addEventListener("dragover", (e) => { if (dragging) e.preventDefault(); });
-$("#lib-tree").addEventListener("drop", (e) => { if (!(e.target as Element).closest?.("li.folder")) { e.preventDefault(); void dropInto(""); } });
-$("#lib-tree").addEventListener("dragend", () => { dragging = null; });
 // prawy klik w puste miejsce: nowa notatka / katalog w katalogu głównym
 $("#lib-tree").addEventListener("contextmenu", (e) => {
   if ((e.target as Element).closest?.("li.folder, li.note") || !vault.root) return;
@@ -1944,7 +1987,7 @@ function startRename() {
   input.onblur = () => finish(true);
 }
 nameEl.onclick = startRename;
-window.addEventListener("keydown", (e) => { if (e.key === "F1") { e.preventDefault(); openWelcome(); } });
+window.addEventListener("keydown", (e) => { if (e.key === "F1") { e.preventDefault(); showWelcomeViewer(() => void openWelcome()); } });
 window.addEventListener("keydown", (e) => { if (e.key === "F2") { e.preventDefault(); startRename(); } });
 
 // ---------- UI toggles ----------
@@ -1981,7 +2024,7 @@ const cmds: Record<string, () => void> = {
   live: () => toggle("live"),
   theme: () => { ui.dark = !ui.dark; apply(); },
   settings: openSettings,
-  help: () => { openWelcome(); },
+  help: () => showWelcomeViewer(() => void openWelcome()),
   history: () => { openHistory(); },
   publish: () => { openPublish(); },
   // Czytnik RSS tymczasowo wyłączony (przycisk ukryty w index.html); włącz: RSS_ENABLED = true i usuń hidden
