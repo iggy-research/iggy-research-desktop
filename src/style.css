@@ -342,6 +342,8 @@ dialog .local-row input[type=text] { flex: 1; margin-top: 0; }
 
 /* Synchronizacja i historia */
 #sync-status { color: var(--muted); font-size: 11px; margin-right: 14px; }
+#update-badge { font: inherit; font-size: 11px; margin-right: 14px; padding: 1px 8px; border-radius: 5px; border: 1px solid var(--accent); background: none; color: var(--accent); cursor: pointer; opacity: 1; }
+#update-badge[hidden] { display: none; }
 #sync-status.error { color: #d0603a; }
 .btn-row { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
 dialog .btn-row input { flex: 1; margin-top: 0; }

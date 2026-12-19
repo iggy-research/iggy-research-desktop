@@ -4,18 +4,22 @@
  */
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
+import { Menu, MenuItem, type Submenu } from "@tauri-apps/api/menu";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { t } from "./i18n";
 import { addDialogClose } from "./dialogs";
 
 const RELEASES = "https://github.com/iggy-research/iggy-research-desktop/releases/latest";
-const EVERY_MS = 6 * 60 * 60 * 1000;
+const EVERY_MS = 60 * 60 * 1000;
 
 interface KV { get<T>(k: string): Promise<T | undefined | null>; set(k: string, v: unknown): Promise<void> | void }
 
 let store: KV | null = null;
 let timer: number | undefined;
 let shownFor = ""; // nie pokazuj drugi raz tej samej wersji w jednej sesji
+let lastCheck = 0;
+let pending: Update | null = null; // znaleziona, jeszcze nie zainstalowana
+let menuItem: MenuItem | undefined;
 
 export async function autoUpdateEnabled(): Promise<boolean> {
   return (await store?.get<boolean>("autoUpdate")) ?? true;
@@ -37,17 +41,44 @@ export async function initUpdater(kv: KV) {
   const on = await autoUpdateEnabled();
   schedule(on);
   if (on) window.setTimeout(() => void checkForUpdate(false), 15_000);
+  // Uśpiony Mac albo aplikacja w tle: sprawdź po powrocie do okna, najwyżej raz na EVERY_MS
+  window.addEventListener("focus", async () => {
+    if (lastCheck && Date.now() - lastCheck >= EVERY_MS && (await autoUpdateEnabled())) void checkForUpdate(false);
+  });
+  badge().onclick = () => { if (pending) showUpdateDialog(pending); };
+}
+
+const badge = () => document.querySelector("#update-badge") as HTMLButtonElement;
+
+/** macOS: „Sprawdź aktualizacje…” w menu aplikacji, pod „O programie”. */
+export async function initUpdateMenu(onClick: () => void) {
+  const menu = await Menu.default();
+  const app = (await menu.items())[0] as Submenu;
+  menuItem = await MenuItem.new({ text: `${t("upd.checkNow")}…`, action: onClick });
+  await app.insert(menuItem, 1);
+  await menu.setAsAppMenu();
+  refreshUpdateTexts(); // język mógł się wczytać w międzyczasie
+}
+
+/** Po zmianie języka: teksty poza `data-i18n`. */
+export function refreshUpdateTexts() {
+  if (pending) badge().textContent = t("upd.badge", { version: pending.version });
+  void menuItem?.setText(`${t("upd.checkNow")}…`);
 }
 
 /** Sprawdza aktualizację. `manual` — z przycisku: pokazuje też „masz najnowszą” i błędy. */
 export async function checkForUpdate(manual: boolean): Promise<string> {
   let update: Update | null;
+  lastCheck = Date.now();
   try {
     update = await check();
   } catch (e: any) {
     if (manual) return t("upd.checkFailed", { err: e?.message ?? e });
     return "";
   }
+  pending = update;
+  badge().hidden = !update;
+  refreshUpdateTexts();
   if (!update) return manual ? t("upd.latest") : "";
   if (!manual && shownFor === update.version) return "";
   shownFor = update.version;
@@ -56,6 +87,7 @@ export async function checkForUpdate(manual: boolean): Promise<string> {
 }
 
 function showUpdateDialog(update: Update) {
+  if (document.querySelector(".update-dialog")) return;
   const dlg = document.createElement("dialog");
   dlg.className = "update-dialog";
   dlg.innerHTML = `<h2></h2><p class="upd-lead"></p><div class="upd-notes hint"></div>

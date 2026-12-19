@@ -15,7 +15,7 @@ import { analyzeParagraph, splitFixes, TextFix, sessionTool, parseCandidates, nu
 import { t, setUiLang, applyI18n, uiLang, UI_LANGS } from "./i18n";
 import { addDialogClose } from "./dialogs";
 import { showWelcomeViewer } from "./welcomeview";
-import { initUpdater, checkForUpdate, autoUpdateEnabled, setAutoUpdate } from "./updater";
+import { initUpdater, checkForUpdate, autoUpdateEnabled, setAutoUpdate, initUpdateMenu, refreshUpdateTexts } from "./updater";
 import { detectLanguage, DOC_LANGS } from "./lang";
 import { Sync } from "./sync";
 import { PlanRequiredError } from "./plan";
@@ -1601,7 +1601,7 @@ function paletteCommands(): PaletteCmd[] {
     { label: t("pal.saveAs"), hint: `${mod}⇧S`, run: () => void saveFile(true) },
     { label: t("lib.pick"), run: () => void pickRoot() },
     { label: t("set.welcomeDir"), run: () => void openWelcome() },
-    ...(appStore.build ? [] : [{ label: t("upd.checkNow"), run: () => void checkForUpdate(true).then((m) => { if (m && !document.querySelector(".update-dialog")) libInfo(m); }) }]),
+    ...(appStore.build ? [] : [{ label: t("upd.checkNow"), run: checkUpdatesNow }]),
   ];
   document.querySelectorAll<HTMLButtonElement>("[data-cmd]").forEach((b) => {
     const title = b.title || b.getAttribute("aria-label") || b.dataset.cmd!;
@@ -2055,6 +2055,7 @@ const textHash = (s: string) => {
 };
 /** Skróty dawnych wersji notatek powitalnych (⌘ i Ctrl), które zmieniły się w nowszych wersjach aplikacji. */
 const LEGACY_WELCOME = new Set([
+  "Attachments/Iggy Research.svg fdg9zb14xr1tn", // logo do wersji 0.1.3
   "AI editor.md 1cfm53vffqvym", "AI editor.md gkzutx1n12m9u",
   "Redaktor AI.md 122cf0zw3yhkx", "Redaktor AI.md 18s1wlh1pvo0av", "Redaktor AI.md 1eu2qal6dphx", "Redaktor AI.md 7i88vwpbuwgf",
   "Redaktor AI.md d5bi8yk8u48z", "Redaktor AI.md echi1v1did8xn", "Redaktor AI.md pi6n0wuxhrih", "Redaktor AI.md rq7erme0fazh",
@@ -2096,7 +2097,10 @@ async function syncWelcomeDir(dir: string) {
   for (const [rel, text] of Object.entries(welcome.assets)) {
     const p = joinPath(dir, ...rel.split("/"));
     await mkdir(dirOf(p), { recursive: true });
-    if (await exists(p)) continue;
+    if (await exists(p)) {
+      // dawne logo, którego nie zmieniałeś, podmieniamy na nowe; inne załączniki zostają
+      if (typeof text !== "string" || !LEGACY_WELCOME.has(`${rel} ${textHash(await readTextFile(p))}`)) continue;
+    }
     if (typeof text === "string") await writeTextFile(p, text);
     else await writeFile(p, new Uint8Array(await (await fetch(text.url)).arrayBuffer()));
   }
@@ -2128,6 +2132,8 @@ async function syncWelcomeDir(dir: string) {
   } catch { /* zostaw */ }
   store.set("welcomeHashes", written);
 }
+/** Z menu i palety: gdy nie ma okna aktualizacji, wynik idzie do komunikatu. */
+const checkUpdatesNow = () => void checkForUpdate(true).then((m) => { if (m && !document.querySelector(".update-dialog")) libInfo(m); });
 $("#check-updates").onclick = async () => {
   const btn = $("#check-updates") as HTMLButtonElement, msg = $("#check-updates-msg");
   btn.disabled = true; msg.textContent = t("upd.checking");
@@ -2987,6 +2993,7 @@ document.querySelectorAll<HTMLDialogElement>("dialog").forEach(addDialogClose);
 function applyLanguage() {
   setUiLang(langPrefs.ui);
   applyI18n();
+  refreshUpdateTexts();
   nameEl.title = t("file.renameHint");
   editor.setPhrases(uiLang() === "pl" ? SEARCH_PL : {});
   apply();
@@ -3004,7 +3011,10 @@ function applyLanguage() {
   if (appStore.build) $("#git-section").hidden = true; // App Sandbox nie uruchamia zewnętrznego git
   // aktualizacje: w buildzie App Store robi to App Store
   if (appStore.build) $("#updates-section").hidden = true;
-  else void initUpdater(store);
+  else {
+    void initUpdater(store);
+    if (/Mac/.test(navigator.platform)) void initUpdateMenu(checkUpdatesNow).catch(console.error);
+  }
   await sync.init();
   if (appStore.build && sync.account) {
     // Subskrypcje z App Store (np. kupione na innym Macu) trafiają na serwer
