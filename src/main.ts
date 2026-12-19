@@ -11,7 +11,7 @@ import { readTextFile, writeTextFile, writeFile, copyFile, rename, exists, mkdir
 import { load, Store } from "@tauri-apps/plugin-store";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { createEditor, paragraphAt, Paragraph, FocusMode } from "./editor";
-import { analyzeParagraph, splitFixes, TextFix, sessionTool, parseCandidates, nudgeQuestion, summarizeNote, suggestLinks, findCliches, devilsAdvocate, pastSelf, parseCliches, textTool, socraticTurn, ChatMessage, notesTool, conversationTool, voiceToBullets, AiSettings, DEFAULT_SETTINGS, migrateSettings, missingConfig, setIggyAccount, setOnIggyUsage, refreshIggyUsage, autoAiAllowed, viaIggy, IggyUsage, iggyUsage, modelFor, setOnModelUsed, Task, TASK_LIST, taskLabel, defaultPrompt, isDefaultPrompt, analyzePrompt } from "./ai";
+import { analyzeParagraph, splitFixes, TextFix, sessionTool, parseCandidates, nudgeQuestion, summarizeNote, suggestLinks, findCliches, readDraft, devilsAdvocate, pastSelf, parseCliches, textTool, socraticTurn, ChatMessage, notesTool, conversationTool, voiceToBullets, AiSettings, DEFAULT_SETTINGS, migrateSettings, missingConfig, setIggyAccount, setOnIggyUsage, refreshIggyUsage, autoAiAllowed, viaIggy, IggyUsage, iggyUsage, modelFor, setOnModelUsed, Task, TASK_LIST, taskLabel, defaultPrompt, isDefaultPrompt, analyzePrompt } from "./ai";
 import { t, setUiLang, applyI18n, uiLang, UI_LANGS } from "./i18n";
 import { addDialogClose } from "./dialogs";
 import { showWelcomeViewer } from "./welcomeview";
@@ -254,6 +254,7 @@ $("#ai-analyze").onclick = () => {
 };
 $("#ai-summary").onclick = () => runNoteTask("summary");
 $("#ai-links").onclick = () => runNoteTask("links");
+$("#ai-read").onclick = () => runRead();
 $("#ai-cliche").onclick = () => runCliches();
 $("#ai-devil").onclick = () => runDevil();
 $("#ai-past").onclick = () => runPast();
@@ -453,15 +454,29 @@ function runCliches() {
   });
 }
 
+/** „Przeczytaj mój szkic”: kilka komentarzy do całości, widocznych w tekście pod akapitami. AI niczego nie pisze za autora. */
+function runRead() {
+  return runTask("read", "ai.reading", async (cur) => {
+    const doc = editor.getContent(), path = filePath;
+    const raw = await readDraft(settings, docLang(), stripFrontmatter(doc), currentNoteName());
+    const items = parseCliches(raw)?.slice(0, 5);
+    if (!items) { cur.textContent = t("ai.clicheBad"); return null; }
+    if (filePath !== path) return items.map((c) => `- „${c.quote}” — ${c.why}`).join("\n"); // w międzyczasie otwarto inną notatkę
+    return showQuotes(cur, editor.getContent(), items.map((c) => ({ ...c, author: t("ai.noteAuthor") })), "cm-draft", "ai.readFound", "ai.readNone");
+  });
+}
+
 /** Lista cytatów z powodem + podkreślenia w edytorze (banały, czytelnik-amator). */
-function showQuotes(cur: HTMLElement, doc: string, items: { quote: string; why: string }[], cls: string,
+function showQuotes(cur: HTMLElement, doc: string, items: { quote: string; why: string; author?: string }[], cls: string,
   foundKey: Parameters<typeof t>[0], noneKey: Parameters<typeof t>[0]): string {
   {
-    const found = items.map((c) => ({ ...c, at: locate(doc, c.quote) }));
-    editor.view.dispatch({ effects: setCliches.of(found.filter((c) => c.at).map((c) => ({ ...c.at!, why: c.why, cls }))) });
+    // komentarz bez cytatu dotyczy całości: pokazujemy go pod tekstem
+    const whole = { from: doc.length, to: doc.length };
+    const found = items.map((c) => ({ ...c, at: c.quote ? locate(doc, c.quote) : whole }));
+    editor.view.dispatch({ effects: setCliches.of(found.filter((c) => c.at).map((c) => ({ ...c.at!, why: c.why, cls, note: c.author ? { author: c.author, close: t("ai.noteClose") } : undefined }))) });
     if (!found.length) { cur.textContent = t(noneKey); return t(noneKey); }
     cur.innerHTML = `<p>${escapeHtml(t(foundKey, { n: found.length }))}</p><ol class="cliche-list">${found.map((c, i) =>
-      `<li data-i="${i}" class="${c.at ? "" : "missing"}"><q>${escapeHtml(c.quote)}</q><small>${escapeHtml(c.why)}${c.at ? "" : " " + escapeHtml(t("ai.clicheMissing"))}</small></li>`).join("")}</ol>` +
+      `<li data-i="${i}" class="${c.at ? "" : "missing"}"><q>${escapeHtml(c.quote || t("draft.whole"))}</q><small>${c.author && c.author !== t("ai.noteAuthor") ? `<b>${escapeHtml(c.author)}:</b> ` : ""}${escapeHtml(c.why)}${c.at ? "" : " " + escapeHtml(t("ai.clicheMissing"))}</small></li>`).join("")}</ol>` +
       `<button type="button" class="cliche-clear">${escapeHtml(t("ai.clicheClear"))}</button>`;
     cur.querySelectorAll<HTMLLIElement>(".cliche-list li").forEach((li) => (li.onclick = () => {
       const at = found[+li.dataset.i!].at;
@@ -2523,8 +2538,48 @@ async function openPublish() {
   };
   const linkMsg = (key: "pub.published" | "pub.sent", url: string) => t(key, { url });
 
-  // Blog Iggy
+  // Szkic do komentowania
   const acc = sync.account;
+  $("#draft-login").hidden = !!acc;
+  $("#draft-form").hidden = !acc;
+  let draft: pub.SharedDraft | null = null;
+  const syncDraft = () => {
+    $("#draft-share").textContent = t(draft ? "draft.update" : "draft.share");
+    for (const id of ["#draft-link", "#draft-copy", "#draft-show", "#draft-close"]) $(id).hidden = !draft;
+    ($("#draft-url") as HTMLInputElement).value = draft?.url ?? "";
+    $("#draft-show").textContent = t("draft.show", { n: draft?.comments.length ?? 0 });
+  };
+  syncDraft();
+  if (acc) {
+    pub.findDraft(acc, target.rel).then((d) => { if (filePath === path) { draft = d; syncDraft(); } }).catch(() => {});
+    $("#draft-share").onclick = () => run(async () => {
+      draft = await pub.shareDraft(acc, target.rel, meta.title, meta.body);
+      telemetry.track("draft.share");
+      syncDraft();
+      return t(pub.embedRefs(meta.body).length ? "draft.sharedImages" : "draft.shared");
+    });
+    $("#draft-copy").onclick = () => run(async () => { await navigator.clipboard.writeText(draft!.url); return t("draft.copied"); });
+    $("#draft-show").onclick = () => run(async () => {
+      draft = await pub.findDraft(acc, target.rel);
+      syncDraft();
+      if (!draft?.comments.length) return t("draft.noComments");
+      dlg.close();
+      ui.ai = true; apply();
+      const cur = $("#ai-current");
+      cur.classList.remove("ai-empty");
+      $("#ai-title").textContent = t("draft.tab");
+      $("#ai-status").textContent = "";
+      showQuotes(cur, editor.getContent(), draft.comments.map((c) => ({ quote: c.quote, why: c.text, author: c.name })), "cm-draft", "draft.comments", "draft.noComments");
+    });
+    $("#draft-close").onclick = () => run(async () => {
+      if (!draft || !(await ask(t("draft.closeConfirm", { n: draft.comments.length }), { title: "Iggy Research" }))) return "";
+      await pub.closeDraft(acc, draft.id);
+      draft = null; syncDraft();
+      return t("draft.closed");
+    });
+  }
+
+  // Blog Iggy
   $("#pub-iggy-login").hidden = !!acc;
   $("#pub-iggy-form").hidden = !acc;
   let existing: pub.IggyPost | null = null;

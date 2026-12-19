@@ -382,6 +382,14 @@ dialog.wide { width: min(900px, 94vw); }
 
 /* Wykrywacz banału */
 .cm-cliche { text-decoration: underline wavy color-mix(in srgb, #e0a030 80%, transparent); text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+/* Komentarze do szkicu: podkreślenie i dymek pod akapitem */
+.cm-draft { background: color-mix(in srgb, var(--accent) 14%, transparent); border-bottom: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); }
+.cm-note { display: flex; gap: 10px; align-items: baseline; margin: 6px 0 14px; padding: 8px 12px; border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0;
+  background: color-mix(in srgb, var(--accent) 8%, transparent); font: 14px/1.5 system-ui, sans-serif; white-space: pre-wrap; }
+.cm-note strong { color: var(--accent); flex: none; max-width: 10em; overflow: hidden; text-overflow: ellipsis; }
+.cm-note span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cm-note button { flex: none; border: 0; background: none; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 6px; cursor: pointer; }
+#draft-url { width: 100%; }
 .cliche-list { padding-left: 1.2em; }
 .cliche-list li { cursor: pointer; margin-bottom: 8px; }
 .cliche-list li.missing { cursor: default; opacity: .6; }

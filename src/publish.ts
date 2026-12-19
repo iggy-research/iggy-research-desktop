@@ -156,6 +156,19 @@ export const listIggyBlogs = (acc: Account) => iggy<IggyBlog[]>(acc, "blogs");
 export const unpublishIggy = (acc: Account, post: IggyPost) =>
   iggy<IggyPost>(acc, `posts/${post.id}`, { method: "PATCH", body: JSON.stringify({ visibility: "private" }) });
 
+// ---------- Szkic do komentowania (link dla wybranych osób, komentarze widzi tylko autor) ----------
+
+export interface SharedDraft { id: number; url: string; source: string; title: string; comments: { id: number; name: string; quote: string; text: string }[] }
+
+export const findDraft = async (acc: Account, source: string) =>
+  (await iggy<SharedDraft[]>(acc, `drafts?source=${encodeURIComponent(source)}`))[0] ?? null;
+
+/** Ten sam link po każdej kolejnej wersji szkicu. */
+export const shareDraft = (acc: Account, source: string, title: string, content_md: string) =>
+  iggy<SharedDraft>(acc, "drafts", { method: "POST", body: JSON.stringify({ source, title, content_md }) });
+
+export const closeDraft = (acc: Account, id: number) => iggy<void>(acc, `drafts/${id}`, { method: "DELETE" });
+
 // ---------- WordPress (REST API + hasło aplikacji) ----------
 
 export interface WpConfig { url: string; user: string; appPassword: string }
