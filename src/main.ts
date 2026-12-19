@@ -15,6 +15,7 @@ import { analyzeParagraph, splitFixes, TextFix, sessionTool, parseCandidates, nu
 import { t, setUiLang, applyI18n, uiLang, UI_LANGS } from "./i18n";
 import { addDialogClose } from "./dialogs";
 import { showWelcomeViewer } from "./welcomeview";
+import { initUpdater, checkForUpdate, autoUpdateEnabled, setAutoUpdate } from "./updater";
 import { detectLanguage, DOC_LANGS } from "./lang";
 import { Sync } from "./sync";
 import { PlanRequiredError } from "./plan";
@@ -1600,6 +1601,7 @@ function paletteCommands(): PaletteCmd[] {
     { label: t("pal.saveAs"), hint: `${mod}⇧S`, run: () => void saveFile(true) },
     { label: t("lib.pick"), run: () => void pickRoot() },
     { label: t("set.welcomeDir"), run: () => void openWelcome() },
+    ...(appStore.build ? [] : [{ label: t("upd.checkNow"), run: () => void checkForUpdate(true).then((m) => { if (m && !document.querySelector(".update-dialog")) libInfo(m); }) }]),
   ];
   document.querySelectorAll<HTMLButtonElement>("[data-cmd]").forEach((b) => {
     const title = b.title || b.getAttribute("aria-label") || b.dataset.cmd!;
@@ -2126,6 +2128,11 @@ async function syncWelcomeDir(dir: string) {
   } catch { /* zostaw */ }
   store.set("welcomeHashes", written);
 }
+$("#check-updates").onclick = async () => {
+  const btn = $("#check-updates") as HTMLButtonElement, msg = $("#check-updates-msg");
+  btn.disabled = true; msg.textContent = t("upd.checking");
+  try { msg.textContent = await checkForUpdate(true); } finally { btn.disabled = false; }
+};
 $("#open-welcome-dir").onclick = async () => {
   ($("#settings-dialog") as HTMLDialogElement).close();
   await openWelcome();
@@ -2924,6 +2931,8 @@ function openSettings() {
     el.placeholder = k === "dailyFolder" ? t("daily.folder") : k === "templatesFolder" ? t("tpl.folder") : "";
   }
   (f.telemetry as HTMLInputElement).checked = telemetry.enabled;
+  void autoUpdateEnabled().then((on) => ((f.autoUpdate as HTMLInputElement).checked = on));
+  $("#check-updates-msg").textContent = "";
   dlg.onclose = async () => {
     picker.close();
     if (dlg.returnValue !== "save") {
@@ -2947,6 +2956,7 @@ function openSettings() {
     notesPrefs = { dailyFolder: f.dailyFolder.value.trim(), templatesFolder: f.templatesFolder.value.trim(), dailyTemplate: f.dailyTemplate.value.trim() };
     store.set("notesPrefs", notesPrefs);
     await telemetry.setEnabled((f.telemetry as HTMLInputElement).checked);
+    if (!appStore.build) await setAutoUpdate((f.autoUpdate as HTMLInputElement).checked);
     store.set("autosave", autosave);
     if (autosave && dirty) scheduleAutosave(); else if (!autosave) clearTimeout(saveTimer);
     analyzed.clear();
@@ -2992,6 +3002,9 @@ function applyLanguage() {
   store = await load("settings.json", { autoSave: true, defaults: {} });
   await initAppStore();
   if (appStore.build) $("#git-section").hidden = true; // App Sandbox nie uruchamia zewnętrznego git
+  // aktualizacje: w buildzie App Store robi to App Store
+  if (appStore.build) $("#updates-section").hidden = true;
+  else void initUpdater(store);
   await sync.init();
   if (appStore.build && sync.account) {
     // Subskrypcje z App Store (np. kupione na innym Macu) trafiają na serwer

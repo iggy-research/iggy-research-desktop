@@ -22,6 +22,8 @@
     "opener:default",
     "deep-link:default",
     "fs:allow-stat",
+    "updater:default",
+    "process:allow-restart",
     { "identifier": "fs:scope", "allow": [{ "path": "**" }] },
     { "identifier": "http:default", "allow": [{ "url": "https://*" }, { "url": "https://*/*" }, { "url": "http://*" }, { "url": "http://*/*" }] }
   ]

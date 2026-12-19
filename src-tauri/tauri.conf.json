@@ -69,7 +69,8 @@
         "type": "downloadBootstrapper",
         "silent": true
       }
-    }
+    },
+    "createUpdaterArtifacts": true
   },
   "plugins": {
     "deep-link": {
@@ -77,6 +78,15 @@
         "schemes": [
           "iggyresearch"
         ]
+      }
+    },
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDEyMTFBQUMzQjNBOTg5OEEKUldTS2lhbXp3Nm9SRWh3VTlLOFA0K1RyVTZkS0RQeVdocG01ZDhuODlxbDEzUnVMbW5tWUFxM3YK",
+      "endpoints": [
+        "https://github.com/iggy-research/iggy-research-desktop/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
       }
     }
   }
