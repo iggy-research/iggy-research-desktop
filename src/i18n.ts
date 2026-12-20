@@ -1191,10 +1191,10 @@ const dicts: Record<UiLang, Record<Key, string>> = { pl, en };
 let lang: UiLang = "pl";
 export const uiLang = () => lang;
 
-/** "auto" = język systemu (navigator.language), z polskim jako zapasowym. */
+/** "auto" = język systemu (navigator.language), z angielskim jako zapasowym. */
 export function setUiLang(pref: string) {
   const sys = navigator.language.slice(0, 2);
-  lang = (pref in dicts ? pref : sys in dicts ? sys : "pl") as UiLang;
+  lang = (pref in dicts ? pref : sys in dicts ? sys : "en") as UiLang;
   document.documentElement.lang = lang;
 }
 
