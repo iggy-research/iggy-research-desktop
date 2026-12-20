@@ -179,7 +179,6 @@ Sync is optional — the app works fully offline with files on your disk.
   `Name (conflict <date>).md`); choose which folders and notes to sync; attachments up to 25 MB sync too.
 - **End-to-end encryption** (optional): content, file names and attachments are encrypted on your device
   (AES-GCM, key derived from your passphrase with PBKDF2); the server only stores ciphertext. The passphrase can't be recovered.
-- **Self-hosted**: point the app at your own server under ☁ → *Custom server (advanced)*.
 
 ### 📣 Publishing
 
@@ -208,7 +207,7 @@ Git sync and static export need no account.
 
 Signed in to iggy-research.com, AI also works **without a key**: 20 requests a month on the Free plan.
 **Plus ($10/month)** adds sync, blogs, newsletter and AI for everyday writing; **Pro ($20/month)** has about 4× the
-AI limit and the strongest models. Your own key or a local model has no limit, and a self-hosted server doesn't charge.
+AI limit and the strongest models. Your own key or a local model has no limit.
 
 ## 🔒 Privacy and data
 
